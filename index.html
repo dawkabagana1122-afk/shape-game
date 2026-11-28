@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дүрс олох тоглоом</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+  :root {
+    --purple: #673ab7; --purple-soft: #ede7f6; --cream: #fff8e1; --ink: #3b2a6b;
+    --good: #43a047; --warn: #e65100; --gold: #ffc107;
+    --font: "Baloo 2", "Comic Sans MS", "Chalkboard SE", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: var(--font); background: var(--cream); color: var(--ink); overflow: hidden; user-select: none; }
+
+  header { height: 76px; background: var(--purple); color: #fff; display: flex; align-items: center; gap: 28px; padding: 0 24px; }
+  header h1 { margin: 0; font-size: 30px; font-weight: 800; }
+  .stars { font-size: 32px; font-weight: 800; color: #ffeb3b; }
+  .level { font-size: 22px; }
+  .lives { font-size: 30px; letter-spacing: 4px; }
+  .lives .lost { filter: grayscale(1); opacity: .35; }
+  .lives .pop { display: inline-block; animation: heartLost .6s; }
+  @keyframes heartLost { 30% { transform: scale(1.6); } 100% { transform: scale(1); } }
+  .again { margin-top: 26px; background: var(--gold); border: 0; border-radius: 20px; padding: 14px 38px; font: 800 32px var(--font); color: var(--ink); cursor: pointer; animation: pulse 1s ease-in-out infinite; }
+  .again[hidden] { display: none; }
+  .level .dots { letter-spacing: 4px; color: #ffeb3b; margin-left: 8px; }
+  .restart { margin-left: auto; background: var(--gold); border: 0; border-radius: 14px; padding: 10px 20px; font: 800 20px var(--font); color: var(--ink); cursor: pointer; }
+  .restart:hover { transform: scale(1.05); }
+
+  .stage { position: relative; height: calc(100% - 76px); overflow: hidden; }
+  .timer { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: min(620px, 60%); height: 28px; background: #e0d7f3; border-radius: 14px; overflow: hidden; z-index: 4; }
+  .timer[hidden] { display: none; }
+  .timer i { display: block; height: 100%; width: 100%; background: var(--good); border-radius: 14px; transition: background .3s; }
+  .timer span { position: absolute; inset: 0; text-align: center; line-height: 28px; font-weight: 800; font-size: 18px; color: var(--ink); }
+  .tile.reveal { border-color: var(--good); background: #e8f5e9; animation: pulse .6s ease-in-out infinite; box-shadow: 0 0 0 10px rgba(67,160,71,.25); }
+  .page { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(280px, 34%) 1fr; gap: 36px; padding: 50px 32px 90px;
+          transition: transform .55s cubic-bezier(.6,-0.2,.3,1.2), opacity .55s; }
+  .page.enter { transform: translateX(105%); }
+  .page.leave { transform: translateX(-105%); opacity: 0; }
+
+  .target { background: var(--purple-soft); border: 6px dashed #9575cd; border-radius: 40px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px 16px; }
+  .target h2 { margin: 0; font-size: clamp(24px, 3vw, 36px); text-align: center; line-height: 1.1; font-weight: 800; }
+  .target .big { width: min(85%, 46vh); aspect-ratio: 1; animation: breathe 2s ease-in-out infinite; }
+  .arrow { font-size: 64px; color: #ff9800; animation: bob 1s ease-in-out infinite; line-height: 1; }
+  @keyframes breathe { 50% { transform: scale(1.05); } }
+  @keyframes bob { 50% { transform: translateX(14px); } }
+
+  .options { display: grid; gap: 24px; align-content: center; justify-content: center; }
+  .tile { background: #fff; border: 5px solid #e1d7be; border-radius: 34px; display: grid; place-items: center; cursor: pointer;
+          transition: transform .15s, border-color .15s, background .15s; animation: pop .5s cubic-bezier(.3,1.6,.5,1) backwards; }
+  .tile:hover { transform: scale(1.05); border-color: #ffb300; background: #fffde7; }
+  .tile svg { overflow: visible; filter: drop-shadow(4px 7px 0 rgba(0,0,0,.15)); }
+  .tile.wrong { animation: shake .45s; background: #eee; border-color: #ddd; cursor: default; position: relative; }
+  .tile.wrong svg { opacity: .3; }
+  .tile.wrong::after { content: "✕"; position: absolute; font-size: 90px; color: rgba(229,57,53,.7); font-weight: 800; }
+  .tile.wrong:hover { transform: none; }
+  .tile.win { border-color: var(--good); background: #e8f5e9; animation: pulse .5s ease-in-out infinite; }
+  @keyframes pop { from { transform: scale(0); } }
+  @keyframes shake { 20%, 60% { transform: translateX(-16px); } 40%, 80% { transform: translateX(16px); } }
+  @keyframes pulse { 50% { transform: scale(1.08); } }
+
+  .message { position: absolute; left: 0; right: 0; bottom: 22px; text-align: center; font-size: clamp(24px, 3.2vw, 40px); font-weight: 800; min-height: 50px; pointer-events: none; }
+
+  .overlay { position: absolute; inset: 0; background: rgba(40,20,80,.6); display: grid; place-items: center; text-align: center; color: #fff; z-index: 5; }
+  .overlay[hidden] { display: none; }
+  .overlay b { display: block; font-size: clamp(60px, 10vw, 120px); color: #ffd54f; animation: pop .6s cubic-bezier(.3,1.6,.5,1); }
+  .overlay span { font-size: 30px; }
+  canvas#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  @media (max-width: 760px) { .page { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .target .big { width: 30vh; } .arrow { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔷 Дүрс олох тоглоом</h1>
+  <div class="stars" id="stars">⭐ 0</div>
+  <div class="lives" id="lives"></div>
+  <div class="level" id="level"></div>
+  <button class="restart" id="restart">↻ Шинээр</button>
+</header>
+<div class="stage" id="stage">
+  <div class="timer" id="timer" hidden><i id="timerFill"></i><span id="timerText"></span></div>
+  <div class="message" id="message"></div>
+  <div class="overlay" id="overlay" hidden><div><b id="ovTitle"></b><span id="ovText"></span><br><button class="again" id="again" hidden>↻ Дахин тоглох</button></div></div>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+/* ===== Тоглоомын дүрэм (Lab7/GameLogic.cs-тэй ижил) ===== */
+const SHAPES = ["Дугуй", "Дөрвөлжин", "Гурвалжин", "Од", "Зүрх", "Ромб"];
+const COLORS = ["#e53935", "#1e88e5", "#43a047", "#fdd835", "#ab47bc", "#fb8c00"];
+const MAX_LEVEL = 3, TO_LEVEL_UP = 5, START_LIVES = 2;
+const optionCount = lv => lv === 1 ? 3 : lv === 2 ? 4 : 6;
+const timeLimit = lv => lv === 1 ? 0 : lv === 2 ? 10 : 8;   // секунд (0 = цаггүй)
+const rand = n => Math.floor(Math.random() * n);
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+const randomSize = () => Math.random() < .5 ? .45 + Math.random() * .15 : .85 + Math.random() * .15;
+
+const game = { level: 1, stars: 0, inLevel: 0, lives: START_LIVES, round: null };
+
+function newRound() {
+  const shape = rand(SHAPES.length), color = rand(COLORS.length);
+  let other; do { other = rand(COLORS.length); } while (other === color);
+  const opts = [{ shape, color: other, size: randomSize(), correct: true }];   // ижил дүрс, ӨӨР өнгө
+  const others = shuffle([...Array(SHAPES.length).keys()].filter(s => s !== shape));
+  for (let i = 0; i < optionCount(game.level) - 1; i++)
+    opts.push({ shape: others[i], color: i === 0 ? color : rand(COLORS.length), size: randomSize() });  // эхнийх нь ИЖИЛ өнгөтэй хуурамч
+  game.round = { shape, color, options: shuffle(opts) };
+}
+
+/* ===== Дүрс зурах (SVG) ===== */
+function starPoints() {
+  const p = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 21.5 : 48;
+    p.push((50 + Math.cos(a) * r).toFixed(1) + "," + (53 + Math.sin(a) * r).toFixed(1));
+  }
+  return p.join(" ");
+}
+const SHAPE_SVG = [
+  `<circle cx="50" cy="50" r="46"/>`,
+  `<rect x="6" y="6" width="88" height="88" rx="12"/>`,
+  `<polygon points="50,5 96,92 4,92" stroke-linejoin="round"/>`,
+  `<polygon points="${starPoints()}" stroke-linejoin="round"/>`,
+  `<path d="M50 92 C 4 62, -2 24, 24 11 C 38 4, 48 14, 50 26 C 52 14, 62 4, 76 11 C 102 24, 96 62, 50 92 Z"/>`,
+  `<polygon points="50,3 90,50 50,97 10,50" stroke-linejoin="round"/>`,
+];
+let gid = 0;
+function shapeSVG(shape, color, scale = 1, cls = "") {
+  const id = "g" + (gid++);
+  const pct = Math.round(scale * 100);
+  return `<svg class="${cls}" viewBox="0 0 100 100" style="width:${pct}%;height:${pct}%">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <g fill="${color}" stroke="rgba(0,0,0,.18)" stroke-width="3">${SHAPE_SVG[shape]}</g>
+    <g fill="url(#${id})">${SHAPE_SVG[shape]}</g>
+  </svg>`;
+}
+
+/* ===== Хуудас ===== */
+const $ = id => document.getElementById(id);
+let page = null, locked = false, roundId = 0;
+// Хуудас солигдсон бол өмнөх хуудасны хүлээлт хүчингүй болно
+function scheduleNext(ms) { const id = roundId; setTimeout(() => { if (id === roundId) next(); }, ms); }
+
+function renderPage(first) {
+  const r = game.round, n = r.options.length;
+  const cols = n === 4 ? 2 : 3, rows = Math.ceil(n / cols);
+  const el = document.createElement("div");
+  el.className = "page" + (first ? "" : " enter");
+  el.innerHTML = `
+    <div class="target">
+      <h2>Энэ дүрстэй<br>ижил дүрсийг ол!</h2>
+      <div class="big">${shapeSVG(r.shape, COLORS[r.color])}</div>
+      <div class="arrow">➜</div>
+    </div>
+    <div class="options" style="grid-template-columns:repeat(${cols}, var(--tile)); grid-template-rows:repeat(${rows}, var(--tile))"></div>`;
+  const box = el.querySelector(".options");
+  r.options.forEach((o, i) => {
+    const t = document.createElement("div");
+    t.className = "tile";
+    t.style.animationDelay = (first ? 0 : .45) + i * .08 + "s";
+    t.innerHTML = shapeSVG(o.shape, COLORS[o.color], o.size * .78);
+    t.onclick = () => answer(o, t);
+    box.appendChild(t);
+  });
+  $("stage").appendChild(el);
+  sizeTiles(el);
+
+  if (!first) {
+    const old = page;
+    old.classList.add("leave");
+    setTimeout(() => old.remove(), 600);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter")));
+  }
+  page = el;
+  locked = false;
+  roundId++;
+  startTimer();
+}
+
+/* ===== Хугацаа (2-р түвшнээс) ===== */
+let deadline = 0, totalTime = 0, lastSecond = -1;
+function startTimer() {
+  totalTime = timeLimit(game.level);
+  $("timer").hidden = !totalTime;
+  deadline = totalTime ? performance.now() + 700 + totalTime * 1000 : 0;   // дүрснүүд гарч дуустал 0.7 сек хүлээнэ
+  lastSecond = -1;
+  updateTimer(performance.now());
+}
+function updateTimer(now) {
+  if (!deadline || locked) return;
+  const left = Math.max(0, (deadline - now) / 1000);
+  const frac = Math.min(1, left / totalTime);
+  $("timerFill").style.width = frac * 100 + "%";
+  $("timerFill").style.background = frac > .5 ? "var(--good)" : frac > .25 ? "#fb8c00" : "#e53935";
+  const sec = Math.ceil(left);
+  $("timerText").textContent = "⏱ " + sec + " сек";
+  if (sec !== lastSecond && sec <= 3 && sec > 0) tone(880, 0, .08, "sine", .12);   // тик
+  lastSecond = sec;
+  if (left <= 0) timeUp();
+}
+function timeUp() {
+  locked = true;
+  deadline = 0;
+  const tiles = [...page.querySelectorAll(".tile")];
+  const i = game.round.options.findIndex(o => o.correct);
+  tiles[i].classList.add("reveal");
+  say("Цаг дууслаа! Зөв дүрс нь энэ байна 👆", "var(--purple)");
+  tone(392, 0, .3, "triangle", .15); tone(330, .25, .4, "triangle", .15);
+  loseLife();
+  if (game.lives === 0) scheduleGameOver(1800); else scheduleNext(2300);
+}
+
+function sizeTiles(el) {
+  const box = el.querySelector(".options"), n = game.round.options.length;
+  const cols = n === 4 ? 2 : 3, rows = Math.ceil(n / cols);
+  const w = (box.clientWidth - 24 * (cols - 1)) / cols, h = (box.clientHeight - 24 * (rows - 1)) / rows;
+  box.style.setProperty("--tile", Math.max(80, Math.min(w, h)) + "px");
+}
+addEventListener("resize", () => page && sizeTiles(page));
+
+function answer(o, tile) {
+  if (locked || tile.classList.contains("wrong")) return;
+  if (o.correct) {
+    locked = true;
+    deadline = 0;
+    game.stars++; game.inLevel++;
+    tile.classList.add("win");
+    say(["Гайхалтай!", "Сайн байна!", "Ёстой мундаг!", "Зөв байна!"][rand(4)] + " Энэ бол " + SHAPES[o.shape].toLowerCase() + "!", "var(--good)");
+    happySound();
+    const b = tile.getBoundingClientRect();
+    burst(b.left + b.width / 2, b.top + b.height / 2, 120);
+    updateHeader();
+    scheduleNext(1500);
+  } else {
+    tile.classList.add("wrong");
+    oopsSound();
+    loseLife();
+    if (game.lives === 0) {
+      locked = true; deadline = 0;
+      say("Өө, амь дууслаа...", "var(--warn)");
+      scheduleGameOver(1200);
+    } else say("Дахиад оролдоод үз! Дүрсийг нь сайн хараарай 🙂", "var(--warn)");
+  }
+}
+
+function next() {
+  say("");
+  if (game.inLevel >= TO_LEVEL_UP && game.level < MAX_LEVEL) {
+    game.level++; game.inLevel = 0;
+    updateHeader();
+    $("ovTitle").textContent = `Түвшин ${game.level}! 🏆`;
+    $("ovText").textContent = `Одоо ${optionCount(game.level)} дүрсээс олно`;
+    $("again").hidden = true;
+    $("overlay").hidden = false;
+    levelSound();
+    for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.2 + i * .2), innerHeight * .35, 80), i * 150);
+    setTimeout(() => { $("overlay").hidden = true; newRound(); renderPage(false); }, 2400);
+  } else {
+    newRound(); renderPage(false);
+  }
+}
+
+function say(text, color) { const m = $("message"); m.textContent = text; m.style.color = color || ""; }
+function updateHeader(lostIndex) {
+  $("stars").textContent = "⭐ " + game.stars;
+  $("lives").innerHTML = [...Array(START_LIVES).keys()].map(i =>
+    `<span class="${i >= game.lives ? "lost" : ""} ${i === lostIndex ? "pop" : ""}">❤️</span>`).join("");
+  $("level").innerHTML = game.level < MAX_LEVEL
+    ? `Түвшин ${game.level}<span class="dots">${"●".repeat(game.inLevel)}${"○".repeat(TO_LEVEL_UP - game.inLevel)}</span>`
+    : `Түвшин ${game.level} (хамгийн дээд)`;
+  if (timeLimit(game.level)) $("level").innerHTML += ` &nbsp;⏱ ${timeLimit(game.level)} сек`;
+}
+function loseLife() {
+  game.lives = Math.max(0, game.lives - 1);
+  updateHeader(game.lives);
+}
+function scheduleGameOver(ms) { const id = roundId; setTimeout(() => { if (id === roundId) gameOver(); }, ms); }
+function gameOver() {
+  say("");
+  $("ovTitle").textContent = "Тоглоом дууслаа!";
+  $("ovText").textContent = `Чи ${game.stars} од цуглууллаа ⭐  Түвшин ${game.level} хүрлээ`;
+  $("again").hidden = false;
+  $("overlay").hidden = false;
+  [392, 330, 262].forEach((f, i) => tone(f, i * .2, .35, "triangle", .15));
+  if (game.stars > 0) burst(innerWidth / 2, innerHeight * .3, 60);
+}
+$("again").onclick = () => $("restart").onclick();
+$("restart").onclick = () => {
+  Object.assign(game, { level: 1, stars: 0, inLevel: 0, lives: START_LIVES });
+  say(""); $("overlay").hidden = true; updateHeader(); newRound(); renderPage(false);
+};
+
+/* ===== Дуу (WebAudio) ===== */
+let ac;
+function tone(freq, start, dur, type = "sine", vol = .2) {
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, ac.currentTime + start);
+  g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + start + dur);
+  o.connect(g).connect(ac.destination);
+  o.start(ac.currentTime + start); o.stop(ac.currentTime + start + dur);
+}
+const happySound = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .25, "triangle"));
+const oopsSound = () => { tone(330, 0, .18, "square", .08); tone(262, .15, .25, "square", .08); };
+const levelSound = () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .3, "triangle"));
+
+/* ===== Конфетти ===== */
+const cv = $("confetti"), cx = cv.getContext("2d");
+let parts = [];
+function fit() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
+fit(); addEventListener("resize", fit);
+function burst(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 200 + Math.random() * 500;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 350, r: Math.random() * 6, vr: (Math.random() - .5) * 12,
+                 size: 7 + Math.random() * 9, color: COLORS[rand(COLORS.length)], life: 2.6 });
+  }
+}
+let last = performance.now();
+(function loop(t) {
+  const dt = Math.min((t - last) / 1000, .05); last = t;
+  cx.clearRect(0, 0, innerWidth, innerHeight);
+  for (const p of parts) {
+    p.vy += 650 * dt; p.vx *= .99; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.life -= dt;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    cx.fillStyle = p.color; cx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); cx.restore();
+  }
+  parts = parts.filter(p => p.life > 0 && p.y < innerHeight + 50);
+  updateTimer(t);
+  requestAnimationFrame(loop);
+})(last);
+
+newRound(); updateHeader(); renderPage(true);
+</script>
+</body>
+</html>
